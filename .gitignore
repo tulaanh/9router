@@ -1,0 +1,11 @@
+# dữ liệu SQLite của 9Router khi chạy docker compose local
+data/
+
+# biến môi trường
+.env
+.env.*
+!.env.example
+
+# misc
+.DS_Store
+*.log

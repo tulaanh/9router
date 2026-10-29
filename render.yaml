@@ -1,0 +1,40 @@
+# Render Blueprint: tự host 9Router (image chính thức decolua/9router) trên gói Free.
+# Dùng: Render Dashboard -> New -> Blueprint -> chọn repo này -> Apply.
+#
+# CẢNH BÁO gói Free: filesystem là tạm (ephemeral). Toàn bộ provider, API key và
+# model đã cấu hình trong 9Router (SQLite ở /app/data) sẽ MẤT mỗi khi service
+# redeploy, restart, hoặc bị spin-down sau ~15 phút không có traffic.
+# Cách giảm rủi ro: dùng một uptime monitor miễn phí gọi /dashboard mỗi 5-10 phút
+# để service không ngủ (xem README). Muốn dữ liệu bền vững thì cần gói
+# Starter trả phí + persistent disk.
+services:
+  - type: web
+    name: nine-router
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: HOSTNAME
+        value: 0.0.0.0
+      - key: DATA_DIR
+        value: /app/data
+      - key: NODE_ENV
+        value: production
+      # Mật khẩu đăng nhập dashboard lần đầu (tự nhập khi tạo Blueprint).
+      - key: INITIAL_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: API_KEY_SECRET
+        generateValue: true
+      - key: MACHINE_ID_SALT
+        generateValue: true
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      # Bắt buộc Bearer API key cho mọi request /v1/* (khuyến nghị vì service công khai).
+      - key: REQUIRE_API_KEY
+        value: "true"
