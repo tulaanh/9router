@@ -34,6 +34,8 @@ Service Free ngủ sau ~15 phút không có traffic; request đầu tiên đánh
 | `MACHINE_ID_SALT` | Render tự sinh | |
 | `AUTH_COOKIE_SECURE` | `true` | HTTPS only |
 | `REQUIRE_API_KEY` | `true` | Bắt buộc Bearer key cho `/v1/*` |
+| `BACKUP_GIST_ID` | tùy chọn | ID của Secret Gist dùng để tự động lưu/khôi phục `/app/data` |
+| `BACKUP_GITHUB_TOKEN` | tùy chọn | GitHub PAT (quyền `gist`) để đọc/ghi Gist backup |
 
 ## 2. Cấu hình 9Router lần đầu
 
@@ -70,13 +72,34 @@ Render Free dùng **filesystem tạm**. Provider, API key và model của 9Route
 
 ### Giữ service thức (miễn phí)
 
-Dùng một dịch vụ ping định kỳ gọi `/dashboard` mỗi 5–10 phút. Render Free có 750 giờ/tháng, một tháng chỉ ~730 giờ nên vẫn trong hạn mức.
+Repo đã tích hợp sẵn workflow [`.github/workflows/keep-alive.yml`](.github/workflows/keep-alive.yml) tự động ping `/dashboard` mỗi 5 phút để Render không spin-down sau 15 phút:
+
+1. Trên GitHub repo này, vào **Settings → Secrets and variables → Actions → Variables**.
+2. Bấm **New repository variable**, đặt tên `RENDER_SERVICE_URL`, giá trị là `https://<tên-service>.onrender.com`.
+3. Vào tab **Actions** → chọn **Keep Render Service Alive** → **Run workflow** để kiểm tra.
+
+> Lưu ý: GitHub Actions miễn phí không giới hạn cho repo **Public**. Nếu repo ở chế độ **Private**, gói Free của GitHub chỉ có 2.000 phút/tháng, nên dùng **cron-job.org** hoặc **UptimeRobot** bên dưới thay thế.
+
+Dùng dịch vụ ping ngoài (khuyến nghị nếu repo Private): Render Free có 750 giờ/tháng, một tháng chỉ ~730 giờ nên vẫn trong hạn mức.
 
 **cron-job.org:** đăng ký → **Create cronjob** → URL `https://<tên-service>.onrender.com/dashboard`, schedule every 10 minutes, bật job, bật email cảnh báo khi chạy lỗi. Job chạy trên server của cron-job.org nên tắt máy tính không ảnh hưởng.
 
 **UptimeRobot:** HTTP(s) monitor, interval 5 minutes, bật email alert.
 
-Keep-alive chỉ chặn spin-down; redeploy/restart/OOM vẫn reset dữ liệu.
+Keep-alive chỉ chặn spin-down; redeploy/restart/OOM vẫn reset filesystem tạm.
+
+### Tự động lưu & khôi phục dữ liệu (GitHub Gist — miễn phí)
+
+Để **API key và provider không bị mất/đổi** ngay cả khi Render spin-down sau 15 phút, restart hoặc redeploy:
+
+1. Tạo một **Secret Gist** tại [gist.github.com](https://gist.github.com) (tên file bất kỳ, ví dụ `placeholder.txt`, nội dung bất kỳ) và copy **Gist ID** trên URL (chuỗi hex cuối URL).
+2. Tạo **Personal Access Token (classic)** tại GitHub → **Settings → Developer settings → Personal access tokens → Tokens (classic)** chỉ tick quyền **`gist`**.
+3. Trên Render Dashboard → service `nine-router` → **Environment**, thêm 2 biến:
+   - `BACKUP_GIST_ID` = Gist ID vừa tạo
+   - `BACKUP_GITHUB_TOKEN` = Token vừa tạo
+4. Service sẽ tự động:
+   - **Khôi phục** `/app/data` từ Gist khi vừa khởi động (nếu thư mục rỗng).
+   - **Sao lưu** `/app/data` lên Gist định kỳ mỗi 5 phút và ngay trước khi container tắt (`SIGTERM`).
 
 ### Sao lưu dữ liệu
 

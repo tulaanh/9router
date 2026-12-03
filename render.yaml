@@ -4,9 +4,13 @@
 # CẢNH BÁO gói Free: filesystem là tạm (ephemeral). Toàn bộ provider, API key và
 # model đã cấu hình trong 9Router (SQLite ở /app/data) sẽ MẤT mỗi khi service
 # redeploy, restart, hoặc bị spin-down sau ~15 phút không có traffic.
-# Cách giảm rủi ro: dùng một uptime monitor miễn phí gọi /dashboard mỗi 5-10 phút
-# để service không ngủ (xem README). Muốn dữ liệu bền vững thì cần gói
-# Starter trả phí + persistent disk.
+#
+# Đã tích hợp 2 cơ chế bảo vệ (xem README.md):
+# 1. Keep-alive qua GitHub Actions (.github/workflows/keep-alive.yml) ping mỗi 5 phút
+#    để tránh Render spin-down sau 15 phút.
+# 2. Tự động backup/restore /app/data qua GitHub Gist bí mật (tùy chọn: điền
+#    BACKUP_GIST_ID và BACKUP_GITHUB_TOKEN) để giữ nguyên API key và provider
+#    ngay cả khi service bị restart, redeploy hoặc spin-down.
 services:
   - type: web
     name: nine-router
@@ -38,3 +42,8 @@ services:
       # Bắt buộc Bearer API key cho mọi request /v1/* (khuyến nghị vì service công khai).
       - key: REQUIRE_API_KEY
         value: "true"
+      # Tùy chọn: tự động backup/restore /app/data lên GitHub Gist bí mật khi spin-down/restart.
+      - key: BACKUP_GIST_ID
+        sync: false
+      - key: BACKUP_GITHUB_TOKEN
+        sync: false
